@@ -1,5 +1,6 @@
 package opensource.zeocompanion.bluetooth;
 
+import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothSocket;
 import android.util.Log;
 import java.io.IOException;
@@ -9,6 +10,7 @@ import java.io.OutputStream;
 import opensource.zeocompanion.ZeoCompanionApplication;
 import opensource.zeocompanion.utility.Utilities;
 
+@SuppressLint("MissingPermission")
 public class BluetoothIOThread extends Thread {
     private static final String _CTAG = "BIT";
     private ZeoMobileHB_BluetoothHandler mHandler = null;

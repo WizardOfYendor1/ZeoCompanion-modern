@@ -2,6 +2,11 @@
 /local.properties
 /.idea/workspace.xml
 /.idea/libraries
+/.idea/AndroidProjectSystem.xml
+/.idea/caches/
+/.idea/deploymentTargetSelector.xml
+/.idea/markdown.xml
+/.idea/migrations.xml
 .DS_Store
 /build
 /captures

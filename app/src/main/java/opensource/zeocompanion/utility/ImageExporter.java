@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.os.Environment;
 import android.preference.PreferenceManager;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
@@ -267,14 +266,8 @@ public class ImageExporter {
         mName = sPrefs.getString("profile_name", "");
         mImageDirectory = sPrefs.getString("export_directory_image", "Android/data/opensource.zeocompanion/exports");
 
-        // create the directory path to our exports subdirectory in external storage
-        File exportsDir = null;
-        if (mImageDirectory != null) {
-            exportsDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator + mImageDirectory);
-        }
-        else {
-            exportsDir = new File(ZeoCompanionApplication.mBaseExtStorageDir + File.separator + "exports");
-        }
+        // Scoped storage prevents direct writes to arbitrary shared-storage paths.
+        File exportsDir = ZeoCompanionApplication.getAppStorageDirectory("exports");
         exportsDir.mkdirs();
 
         // compose the export file name

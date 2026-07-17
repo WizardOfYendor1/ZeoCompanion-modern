@@ -1,57 +1,68 @@
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+}
 
 android {
-    signingConfigs {
-        config {
-            keyAlias 'MainPI-1'
-            storeFile file('G:/Development/Mobile/Android/Keystores/main.jks')
-        }
-    }
-    compileSdkVersion 23
-    buildToolsVersion "23.0.2"
+    namespace 'opensource.zeocompanion'
+    compileSdk 35
+
     defaultConfig {
-        applicationId "opensource.zeocompanion"
-        minSdkVersion 15
-        targetSdkVersion 23
-        versionCode 31
-        versionName '1.1.3'
+        applicationId 'opensource.zeocompanion'
+        minSdk 23
+        targetSdk 35
+        versionCode 32
+        versionName '1.1.3-modern'
+
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.config
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         zeoappsimulated {
             debuggable true
-            jniDebuggable false
-            renderscriptDebuggable false
-            minifyEnabled false
             applicationIdSuffix '.sim'
             versionNameSuffix '-sim'
-            zipAlignEnabled true
         }
         debug {
             debuggable true
         }
     }
-    productFlavors {
+
+    buildFeatures {
+        buildConfig true
     }
-    packagingOptions {
-        exclude 'META-INF/LICENSE.txt'
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        disable 'Range', 'SoonBlockedPrivateApi'
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/LICENSE.txt', 'META-INF/NOTICE.md', 'META-INF/LICENSE.md']
+        }
     }
 }
 
 dependencies {
-    compile fileTree(include: ['*.jar'], dir: 'libs')
-    testCompile 'junit:junit:4.12'
-    compile 'com.android.support:appcompat-v7:23.4.0'
-    compile 'com.android.support:design:23.4.0'
-    compile 'com.android.support:support-v4:23.4.0'
-    compile 'commons-io:commons-io:2.4'
-    compile 'com.sun.mail:android-mail:1.5.5'
-    compile 'com.sun.mail:android-activation:1.5.5'
-    compile 'com.android.support:support-v13:23.4.0'
-    compile 'org.apache.commons:commons-math3:3.6.1'
-    compile 'commons-lang:commons-lang:20030203.000129'
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.viewpager:viewpager:1.0.0'
+    implementation 'commons-io:commons-io:2.16.1'
+    implementation 'com.sun.mail:android-mail:1.6.7'
+    implementation 'com.sun.mail:android-activation:1.6.7'
+    implementation 'org.apache.commons:commons-math3:3.6.1'
+    implementation 'commons-lang:commons-lang:20030203.000129'
+
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
 }

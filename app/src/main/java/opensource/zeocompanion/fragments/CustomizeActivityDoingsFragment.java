@@ -3,7 +3,7 @@ package opensource.zeocompanion.fragments;
 import android.app.Activity;
 import android.content.Context;
 import android.database.Cursor;
-import android.support.v4.app.Fragment;
+import androidx.fragment.app.Fragment;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;

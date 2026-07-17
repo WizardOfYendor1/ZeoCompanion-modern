@@ -1,5 +1,6 @@
 package opensource.zeocompanion.bluetooth;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -16,6 +17,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
+@SuppressLint("MissingPermission")
 public class ZeoMobileHB_BluetoothHandler {
     private static final String _CTAG = "ZHH";
     public static final int STATE_ADAPT_DISABLED = 0;

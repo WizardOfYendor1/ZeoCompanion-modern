@@ -4,8 +4,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.preference.PreferenceManager;
-import android.support.annotation.Nullable;
-import android.support.v4.app.DialogFragment;
+import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
+import androidx.fragment.app.DialogFragment;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -302,8 +303,9 @@ public class SharingActivityDialogFragment extends DialogFragment {
         else { sendIntent.setType("text/plain"); }
         sendIntent.putExtra(Intent.EXTRA_SUBJECT, subject);
         sendIntent.putExtra(Intent.EXTRA_TEXT, subject+"; see attachment.");
-        Uri uri = Uri.parse("file://" + exportedFile);
+        Uri uri = FileProvider.getUriForFile(requireContext(), requireContext().getPackageName() + ".fileprovider", exportedFile);
         sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
+        sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         mActivity.mShareIntentActive = true;
         startActivity(Intent.createChooser(sendIntent, "Share for..."));
     }

@@ -55,7 +55,7 @@
             android:textColor="@color/colorTableColHeaderText"
             android:text="Pick New Value" />
 
-        <android.support.v7.widget.AppCompatCheckBox
+        <androidx.appcompat.widget.AppCompatCheckBox
             android:id="@+id/checkBox_showHidden"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

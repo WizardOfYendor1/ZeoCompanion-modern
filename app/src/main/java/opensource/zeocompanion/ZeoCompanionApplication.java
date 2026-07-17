@@ -60,7 +60,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Message;
 import android.preference.PreferenceManager;
-import android.support.v4.content.ContextCompat;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import android.view.Display;
 import android.view.WindowManager;
@@ -100,6 +100,7 @@ public class ZeoCompanionApplication extends Application {
     public static DirectEmailerOutbox mEmailOutbox = null;
     private static Context mOurContext = null;
     public static File mBaseExtStorageDir = null;
+    private static boolean mUsingInternalStorageFallback = false;
     public static ZeoCompanionApplication mApp = null;
 
     // these two are a "cheat" to allow passing of an IntegratedHistoryRec
@@ -234,7 +235,11 @@ public class ZeoCompanionApplication extends Application {
         ObscuredPrefs.init(this);
 
         // pre-create empty external storage folders
-        mBaseExtStorageDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator  + "Android" + File.separator + "data" + File.separator + getPackageName());
+        mBaseExtStorageDir = getExternalFilesDir(null);
+        if (mBaseExtStorageDir == null) {
+            mUsingInternalStorageFallback = true;
+            mBaseExtStorageDir = new File(getFilesDir(), "external");
+        }
         createExternalStorageFolders(); // note if there are external storage problems, the Application Object does not have a UI Activity in which to report it; MainActivity will re-detect this
 
         // startup all the global application handlers; the order of these startups is important
@@ -271,7 +276,7 @@ public class ZeoCompanionApplication extends Application {
         filter.addAction("com.myzeo.android.headband.action.HEADBAND_BUTTON_PRESS");
         filter.addAction("com.myzeo.android.headband.action.HEADBAND_DISCONNECTED");
         filter.addAction("com.myzeo.android.headband.action.HEADBAND_CONNECTED");
-        registerReceiver(mZeoAppReceiver, filter);
+        ContextCompat.registerReceiver(this, mZeoAppReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
     }
 
     // return the App's context
@@ -319,7 +324,7 @@ public class ZeoCompanionApplication extends Application {
         AlarmManager am = (AlarmManager)this.getSystemService(Context.ALARM_SERVICE);
         Intent intentCheck = new Intent(this, ZeoCompanionApplication.AlarmReceiver.class);
         intentCheck.setAction(ZeoCompanionApplication.ACTION_ALARMMGR_WAKEUP_RTC);
-        PendingIntent existingPi = PendingIntent.getBroadcast(this, 0, intentCheck, PendingIntent.FLAG_NO_CREATE);
+        PendingIntent existingPi = PendingIntent.getBroadcast(this, 0, intentCheck, pendingIntentFlags(PendingIntent.FLAG_NO_CREATE));
 
         if (enabledAutoEmail || enabledDatabaseReplicate) {
             // Daily AlarmManager is needed
@@ -328,7 +333,7 @@ public class ZeoCompanionApplication extends Application {
                 // so cancel it, and rebuild a new one
                 Intent intent1 = new Intent(this, ZeoCompanionApplication.AlarmReceiver.class);
                 intent1.setAction(ZeoCompanionApplication.ACTION_ALARMMGR_WAKEUP_RTC);
-                PendingIntent pi1 = PendingIntent.getBroadcast(this, 0, intent1, PendingIntent.FLAG_CANCEL_CURRENT);
+                PendingIntent pi1 = PendingIntent.getBroadcast(this, 0, intent1, pendingIntentFlags(PendingIntent.FLAG_CANCEL_CURRENT));
                 am.cancel(pi1);
                 pi1.cancel();
                 existingPi = null;
@@ -342,7 +347,7 @@ public class ZeoCompanionApplication extends Application {
                 calendar.set(Calendar.SECOND, dt.getSeconds());
                 Intent intent2   = new Intent(this, ZeoCompanionApplication.AlarmReceiver.class);
                 intent2.setAction(ZeoCompanionApplication.ACTION_ALARMMGR_WAKEUP_RTC);
-                PendingIntent pi2 = PendingIntent.getBroadcast(this, 0, intent2, PendingIntent.FLAG_UPDATE_CURRENT);
+                PendingIntent pi2 = PendingIntent.getBroadcast(this, 0, intent2, pendingIntentFlags(PendingIntent.FLAG_UPDATE_CURRENT));
                 am.setRepeating(AlarmManager.RTC_WAKEUP, calendar.getTimeInMillis(), AlarmManager.INTERVAL_DAY, pi2);
                 SharedPreferences.Editor editor = prefs.edit();
                 editor.putLong("email_auto_send_time_configured", desiredTOD);
@@ -355,11 +360,15 @@ public class ZeoCompanionApplication extends Application {
                 // there is an AlarmManager entry pending; need to cancel it
                 Intent intent3 = new Intent(this, ZeoCompanionApplication.AlarmReceiver.class);
                 intent3.setAction(ZeoCompanionApplication.ACTION_ALARMMGR_WAKEUP_RTC);
-                PendingIntent pi3 = PendingIntent.getBroadcast(this, 0, intent3, PendingIntent.FLAG_CANCEL_CURRENT);
+                PendingIntent pi3 = PendingIntent.getBroadcast(this, 0, intent3, pendingIntentFlags(PendingIntent.FLAG_CANCEL_CURRENT));
                 am.cancel(pi3);
                 pi3.cancel();
             }
         }
+    }
+
+    private static int pendingIntentFlags(int flags) {
+        return flags | PendingIntent.FLAG_IMMUTABLE;
     }
 
     // called daily by the AlarmManager to check for automatic email database backups
@@ -436,6 +445,10 @@ public class ZeoCompanionApplication extends Application {
         myExtFilesExportsDir.mkdirs();
     }
 
+    public static File getAppStorageDirectory(String childDirectory) {
+        return new File(mBaseExtStorageDir, childDirectory);
+    }
+
     // force Android to let an attached PC know the file has been created
     public static void forceShowOnPC(File theFile) {
         MediaScannerConnection.scanFile(mOurContext, new String[]{theFile.getPath()}, null, null);
@@ -443,11 +456,14 @@ public class ZeoCompanionApplication extends Application {
 
     // determine if the external storage is accesible
     public static int checkExternalStorage() {
-        // does App still have permission to write to external storage?
-        int permissionCheck = ContextCompat.checkSelfPermission(mOurContext, Manifest.permission.WRITE_EXTERNAL_STORAGE);
-        if (permissionCheck == PackageManager.PERMISSION_DENIED) { return -2; }  // nope
+        // App-specific external storage needs no runtime permission on Android 10 and newer.
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            int permissionCheck = ContextCompat.checkSelfPermission(mOurContext, Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            if (permissionCheck == PackageManager.PERMISSION_DENIED) { return -2; }
+        }
 
         // is external storage is available and read-write?
+        if (mUsingInternalStorageFallback) { return 0; }
         String state = Environment.getExternalStorageState();
         if (!state.equals(Environment.MEDIA_MOUNTED)) { return -1; }     // not mounted or is MEDIA_MOUNTED_READ_ONLY or is in some other non-usable condition
         return 0;
@@ -476,19 +492,12 @@ public class ZeoCompanionApplication extends Application {
         if (r == -2) { return new BackupReturnResults(null, "Permission for App to write to external storage has not been granted; please grant the permission"); }
         else if (r != 0) { return new BackupReturnResults(null, "No writable external storage is available"); }
 
-        // get the name and folder preference
+        // get the profile name; modern Android restricts arbitrary shared-storage paths
         SharedPreferences sPrefs = PreferenceManager.getDefaultSharedPreferences(this);
         String name = sPrefs.getString("profile_name", "");
-        String folder = sPrefs.getString("backup_directory", "Android/data/opensource.zeocompanion/internals");
 
         // ensure the destination directory structure is present
-        File backupsDir = null;
-        if (folder != null) {
-            backupsDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator + folder);
-        }
-        else {
-            backupsDir = new File(mBaseExtStorageDir + File.separator + "internals");
-        }
+        File backupsDir = getAppStorageDirectory("internals");
         backupsDir.mkdirs();
 
         // compose source and destination File instances
@@ -520,18 +529,8 @@ public class ZeoCompanionApplication extends Application {
         if (r == -2) { return new CompanionDatabase.ValidateDatabaseResults("Permission for App to write to external storage has not been granted; please grant the permission"); }
         else if (r != 0) { return new CompanionDatabase.ValidateDatabaseResults("No writable external storage is available"); }
 
-        // get the folder preference
-        SharedPreferences sPrefs = PreferenceManager.getDefaultSharedPreferences(this);
-        String folder = sPrefs.getString("backup_directory", "Android/data/opensource.zeocompanion/internals");
-
         // compose source File instances and ensure it actually exists on-disk
-        File backupsDir = null;
-        if (folder != null) {
-            backupsDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator + folder);
-        }
-        else {
-            backupsDir = new File(mBaseExtStorageDir + File.separator + "internals");
-        }
+        File backupsDir = getAppStorageDirectory("internals");
         backupsDir.mkdirs();
 
         File source = new File(backupsDir + File.separator + theSourceFile);
@@ -548,18 +547,8 @@ public class ZeoCompanionApplication extends Application {
         if (r == -2) { return "Permission for App to write to external storage has not been granted; please grant the permission"; }
         else if (r != 0) { return "No writable external storage is available"; }
 
-        // get the folder preference
-        SharedPreferences sPrefs = PreferenceManager.getDefaultSharedPreferences(this);
-        String folder = sPrefs.getString("backup_directory", "Android/data/opensource.zeocompanion/internals");
-
         // compose source File instances and ensure it actually exists on-disk
-        File backupsDir = null;
-        if (folder != null) {
-            backupsDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator + folder);
-        }
-        else {
-            backupsDir = new File(mBaseExtStorageDir + File.separator + "internals");
-        }
+        File backupsDir = getAppStorageDirectory("internals");
         backupsDir.mkdirs();
         File source = new File(backupsDir + File.separator + theSourceFile);
         File dest = getDatabasePath(CompanionDatabase.DATABASE_NAME);

@@ -2,7 +2,6 @@ package opensource.zeocompanion.utility;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Environment;
 import android.preference.PreferenceManager;
 import android.util.Log;
 import com.myzeo.android.api.data.MyZeoExportDataContract;
@@ -205,14 +204,8 @@ public class CSVexporter {
         mName = sPrefs.getString("profile_name", "");
         mCSVdirectory = sPrefs.getString("export_directory_CSV", "Android/data/opensource.zeocompanion/exports");
 
-        // create the directory path to our exports subdirectory in external storage
-        File exportsDir = null;
-        if (mCSVdirectory != null) {
-            exportsDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator + mCSVdirectory);
-        }
-        else {
-            exportsDir = new File(ZeoCompanionApplication.mBaseExtStorageDir + File.separator + "exports");
-        }
+        // Scoped storage prevents direct writes to arbitrary shared-storage paths.
+        File exportsDir = ZeoCompanionApplication.getAppStorageDirectory("exports");
         exportsDir.mkdirs();
 
         // compose the export file name

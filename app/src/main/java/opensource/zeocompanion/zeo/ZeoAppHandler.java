@@ -12,10 +12,9 @@ import android.os.Handler;
 import android.os.Message;
 import android.preference.PreferenceManager;
 import android.provider.BaseColumns;
-import android.support.v4.content.ContextCompat;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import java.util.ArrayList;
-import java.util.List;
 
 import com.myzeo.android.api.data.ZeoDataContract;
 import com.myzeo.android.api.data.ZeoDataContract.Headband;
@@ -168,17 +167,14 @@ public class ZeoAppHandler {
         };
 
         // expect to find the ZeoApp at version 1.2.7 build 207
-        boolean found = false;
-        List<PackageInfo> packages = mContext.getPackageManager().getInstalledPackages(0);
-        for (PackageInfo packageInfo : packages) {
-            if (packageInfo.packageName.equals("com.myzeo.android")) {
-                found = true;
-                mZeoApp_versionName = packageInfo.versionName;
-                mZeoApp_versionCode = packageInfo.versionCode;
-                Log.i(_CTAG+".verifyAPI", "Zeo App Installed: version="+packageInfo.versionName+", build="+packageInfo.versionCode);
-            }
+        try {
+            PackageInfo packageInfo = mContext.getPackageManager().getPackageInfo("com.myzeo.android", 0);
+            mZeoApp_versionName = packageInfo.versionName;
+            mZeoApp_versionCode = packageInfo.versionCode;
+            Log.i(_CTAG+".verifyAPI", "Zeo App Installed: version="+packageInfo.versionName+", build="+packageInfo.versionCode);
+        } catch (PackageManager.NameNotFoundException e) {
+            return ZAH_ERROR_NOT_INSTALLED;
         }
-        if (!found) { return ZAH_ERROR_NOT_INSTALLED; }
         //???if (mZeoApp_versionCode != 207) { return ZAH_ERROR_WRONG_VERSION; }
 
         // does App still have permission to access the Zeo App's API?

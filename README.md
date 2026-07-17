@@ -1,6 +1,20 @@
 # Companion for Zeo
 Companion for Zeo Android App for now defunct Zeo Pro Sleep Manager App and Headband.  This App is not useful unless you own a Zeo "Mobile" Headband and its Android App.
 
+## Modern Android continuation
+
+This repository continues the v1.1.3 code line on modern Android. The current modernization work builds with JDK 17+, Gradle 8.7, Android Gradle Plugin 8.6.1, and Android SDK 35.
+
+The Zeo data-contract source is included, but the original Zeo Sleep Manager runtime is not. Full functionality still requires the separately installed `com.myzeo.android` app because that app owns the sleep-record content provider and communicates with the Mobile headband. Without it, Companion starts in a degraded state but cannot collect or display Zeo sleep data, and Headband Commander is unavailable.
+
+Build a debug APK with:
+
+```text
+gradlew.bat assembleDebug
+```
+
+Modern Android restricts arbitrary shared-storage paths. Backups, logs, and exports are therefore written under this app's external-files directory and shared through a `FileProvider`.
+
 Please read the User Guide for detailed explanations on how to utilize the App, and how it interacts with the Zeo App.
 A current copy of the User Guide is provided with each Release, and is accessible online from the App's menu.
 

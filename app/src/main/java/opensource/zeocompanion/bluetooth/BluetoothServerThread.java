@@ -1,5 +1,6 @@
 package opensource.zeocompanion.bluetooth;
 
+import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothSocket;
 import android.bluetooth.BluetoothServerSocket;
@@ -9,6 +10,7 @@ import java.util.UUID;
 
 import opensource.zeocompanion.ZeoCompanionApplication;
 
+@SuppressLint("MissingPermission")
 public class BluetoothServerThread extends Thread {
     private static final String _CTAG = "BST";
     public BluetoothServerSocket mmServerSocket = null;

@@ -8,19 +8,20 @@ import android.content.res.Configuration;
 import android.graphics.Point;
 import android.net.Uri;
 import android.opengl.GLES10;
-import android.os.Environment;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Message;
 import android.preference.PreferenceManager;
-import android.support.design.widget.TabLayout;
-import android.support.v4.app.ActivityCompat;
-import android.support.v4.content.ContextCompat;
-import android.support.v7.app.AppCompatActivity;
-import android.support.v7.widget.Toolbar;
-import android.support.v4.app.Fragment;
-import android.support.v4.app.FragmentManager;
-import android.support.v4.app.FragmentPagerAdapter;
-import android.support.v4.view.ViewPager;
+import com.google.android.material.tabs.TabLayout;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentPagerAdapter;
+import androidx.viewpager.widget.ViewPager;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Display;
@@ -61,6 +62,7 @@ public class MainActivity extends AppCompatActivity {
     public static SharedPreferences mPrefs = null;
     private JournalStatusBarFragment mJStatusBar = null;
     private boolean mKeepScreenOnEnabled = false;   // note that upon orientation change, keep-screen-on will be auto-turned off
+    private boolean mZeoApiReady = false;
 
     // member constants and other static content
     private static final String _CTAG = "MA";
@@ -212,6 +214,7 @@ public class MainActivity extends AppCompatActivity {
 
         // validate we are interacting with the Zeo App
         int result = ZeoCompanionApplication.mZeoAppHandler.verifyAPI();
+        mZeoApiReady = result == ZeoAppHandler.ZAH_ERROR_NONE;
         if (result != ZeoAppHandler.ZAH_ERROR_NONE) {
             if (result == ZeoAppHandler.ZAH_ERROR_NO_PERMISSION) {
                 try {
@@ -236,7 +239,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // perform journal resync and register callbacks with the ZeoAppHandler if the Sleep Journal is enabled
-        if (mPrefs.getBoolean("journal_enable", true)) {
+        if (mPrefs.getBoolean("journal_enable", true) && mZeoApiReady) {
             result = ZeoCompanionApplication.mZeoAppHandler.resynchronize();
             if (result != ZeoAppHandler.ZAH_ERROR_NONE) {
                 Toast.makeText(this, "ERROR: "+ZeoCompanionApplication.mZeoAppHandler.getErrorString(result)+"; this App may show nothing.", Toast.LENGTH_LONG).show();
@@ -316,6 +319,9 @@ public class MainActivity extends AppCompatActivity {
 
         // resynchonize the ZAH and JDC since a large amount of time may have passed
         if (mPrefs.getBoolean("journal_enable", true)) {
+            mZeoApiReady = ZeoCompanionApplication.mZeoAppHandler.verifyAPI() == ZeoAppHandler.ZAH_ERROR_NONE;
+        }
+        if (mPrefs.getBoolean("journal_enable", true) && mZeoApiReady) {
             ZeoCompanionApplication.mZeoAppHandler.resynchronize();
             ZeoCompanionApplication.mCoordinator.resynchronize();
         }
@@ -328,7 +334,7 @@ public class MainActivity extends AppCompatActivity {
         //Log.d(_CTAG + ".onStart", "=====ON-START=====");
 
         // launch the Zeo App probe
-        if (mPrefs.getBoolean("journal_enable", true)) {
+        if (mPrefs.getBoolean("journal_enable", true) && mZeoApiReady) {
             ZeoCompanionApplication.mZeoAppHandler.activateProbing();
         }
     }
@@ -394,6 +400,10 @@ public class MainActivity extends AppCompatActivity {
         switch (id) {
             case R.id.action_headband:
                 // activate the headband commander activity, but first over-warn the end-user about even attempting this
+                if (!mZeoApiReady) {
+                    Utilities.showAlertDialog(this, "Zeo Sleep Manager Required", "Headband Commander needs the original Zeo Sleep Manager app and its headband record provider.", "Okay");
+                    return true;
+                }
                 if (!(ZeoCompanionApplication.mAlreadyWarnedAboutHeadband)) {
                     // define a callback listener for a response to the YesNoDialog which is used when the end-user signals to delete an entry;
                     // if the confirmation answer was Yes, then delete the record from the database, and from the ListView
@@ -413,10 +423,12 @@ public class MainActivity extends AppCompatActivity {
                             "Continue", "Cancel", yesNoResponseListener1, 1, "", "");
 
                 } else {
-                    int permissionCheck1 = ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH);
-                    int permissionCheck2 = ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_ADMIN);
-                    if (permissionCheck1 == PackageManager.PERMISSION_DENIED || permissionCheck2 == PackageManager.PERMISSION_DENIED) {
-                        managePermissionActivation(4, Manifest.permission.BLUETOOTH+","+Manifest.permission.BLUETOOTH_ADMIN, "Bluetooth", "Permission for access to Bluetooth is necessary to utilize the Headband Commander");
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        int permissionCheck = ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT);
+                        if (permissionCheck == PackageManager.PERMISSION_DENIED) {
+                            managePermissionActivation(4, Manifest.permission.BLUETOOTH_CONNECT, "Bluetooth", "Permission for access to Bluetooth is necessary to utilize the Headband Commander");
+                            return true;
+                        }
                     }
 
 
@@ -536,14 +548,7 @@ public class MainActivity extends AppCompatActivity {
                 };
 
                 // compose source File instances and ensure it actually exists on-disk
-                String folder = mPrefs.getString("backup_directory", "Android/data/opensource.zeocompanion/internals");
-                File backupsDir = null;
-                if (folder != null) {
-                    backupsDir = new File(Environment.getExternalStorageDirectory().getAbsolutePath() + File.separator + folder);
-                }
-                else {
-                    backupsDir = new File(ZeoCompanionApplication.mBaseExtStorageDir + File.separator + "internals");
-                }
+                File backupsDir = ZeoCompanionApplication.getAppStorageDirectory("internals");
                 Utilities.showFileSelectDialog(this, "Pick Database Name To Restore", backupsDir, selectedFileListener);
                 return true;
 
@@ -571,7 +576,7 @@ public class MainActivity extends AppCompatActivity {
                 return true;
 
             case R.id.action_user_guide:
-                String url = "https://github.com/azmikemm/ZeoCompanion/raw/master/Resources/Users Guide/ForVersions/Users_Guide_" + BuildConfig.VERSION_NAME + ".pdf";
+                String url = "https://github.com/WizardOfYendor1/ZeoCompanion-modern/raw/master/Resources/Users%20Guide/ForVersions/Users_Guide_1.1.3.pdf";
                 Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 startActivity(browserIntent);
                 break;
@@ -688,8 +693,9 @@ public class MainActivity extends AppCompatActivity {
             sendIntent.putExtra(Intent.EXTRA_EMAIL, addresses);
             sendIntent.putExtra(Intent.EXTRA_SUBJECT, "ZeoCompanion error.log File Submission");
             sendIntent.putExtra(Intent.EXTRA_TEXT, "<Please add the problem your are experiencing below>\n");
-            Uri uri = Uri.parse("file://" + errorLogFile);
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", errorLogFile);
             sendIntent.putExtra(Intent.EXTRA_STREAM, uri);
+            sendIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(sendIntent, "Please add a description of your problem to the email.  Email via..."));
         }
     }
